@@ -12,8 +12,9 @@ flowchart LR
   Q -.-> M[("DynamoDB usage + CloudWatch")]
   T["Terraform (.tf files + state)"] -.-> G
   T -.-> L
+```
 
-
+```mermaid
   sequenceDiagram
   participant C as Client (tenant-a key)
   participant G as API Gateway
