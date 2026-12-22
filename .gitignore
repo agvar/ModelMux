@@ -1,3 +1,5 @@
 .terraform/
-*.tfstate
+*.tfstate*
 *.zip
+*.tfvars
+infra/build

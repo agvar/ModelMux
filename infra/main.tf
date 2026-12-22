@@ -6,7 +6,7 @@ terraform {
 }
 
 provider "aws" {
-  region = var.region
+  region  = var.region
   profile = "project-admin"
 }
 
@@ -22,9 +22,17 @@ resource "aws_lambda_function" "modelmux_gateway_lambda" {
   role             = aws_iam_role.lambda_exec_role.arn
   handler          = "handler.handler"
   runtime          = "python3.13"
+  timeout          = 30
   filename         = data.archive_file.lambda.output_path
   source_code_hash = data.archive_file.lambda.output_base64sha256
   depends_on       = [aws_cloudwatch_log_group.gateway_lambda_log]
+
+  environment {
+    variables = {
+      MODEL_ID   = var.model_id,
+      MAX_TOKENS = var.max_tokens
+    }
+  }
 
 }
 
@@ -32,7 +40,7 @@ resource "aws_iam_role" "lambda_exec_role" {
   name = "gateway_lambda_exec_role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Satement = [{
+    Statement = [{
       Effect    = "Allow"
       Action    = "sts:AssumeRole"
       Principal = { Service = "lambda.amazonaws.com" }
@@ -45,16 +53,23 @@ resource "aws_iam_role_policy" "bedrock_invoke" {
   role = aws_iam_role.lambda_exec_role.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Satement = [{
-      Effect = "Allow"
-      Action = ["bedrock:InvokeModel","bedrock:InvokeModelWithResponseStream"]
-      Resource = "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0" }
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+      Resource = "arn:aws:bedrock:us-east-1::foundation-model/${var.model_id}:0"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PullLogEvents"]
+        Resource = "aws_cloudwatch_log_group.gateway_lambda_log.arn"
+      },
+
     ]
   })
 }
 
 resource "aws_cloudwatch_log_group" "gateway_lambda_log" {
-  name              = "aws/lambda/modelmux_gateway_lambda"
+  name              = "/aws/lambda/modelmux-gateway"
   retention_in_days = 14
 }
 
@@ -91,7 +106,7 @@ resource "aws_api_gateway_model" "chat_request" {
     required  = ["prompt"]
     properties = {
       prompt     = { type = "string", minLength = 1 }
-      max_tokens = { type = "integer", minumim = 1 }
+      max_tokens = { type = "integer", minimum = 1 }
     }
   })
 }
@@ -105,9 +120,9 @@ resource "aws_api_gateway_request_validator" "body" {
 
 resource "aws_api_gateway_method" "chat_post" {
   rest_api_id          = aws_api_gateway_rest_api.mux.id
-  resource_id = aws_api_gateway_resource.chat.id
+  resource_id          = aws_api_gateway_resource.chat.id
   http_method          = "POST"
-  authorization        = "NONE" 
+  authorization        = "NONE"
   api_key_required     = true
   request_validator_id = aws_api_gateway_request_validator.body.id
   request_models = {
@@ -161,7 +176,7 @@ resource "aws_api_gateway_usage_plan" "tenants" {
     rate_limit  = 5
     burst_limit = 10
   }
-  quota_settings  {
+  quota_settings {
     limit  = 1000
     period = "MONTH"
   }

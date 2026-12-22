@@ -7,7 +7,7 @@ variable "region" {
 variable "model_id" {
   description = "Bedrock model id"
   type        = string
-  default     = "nova_micro"
+  default     = "amazon.nova-micro-v1:0"
 }
 
 variable "max_tokens" {

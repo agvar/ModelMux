@@ -10,8 +10,8 @@ DEFAULT_MAX_TOKENS = int(os.environ.get("MAX_TOKENS"))
 def __api_response(status_code:int,payload:dict)->dict:
     return {
         "statusCode" : status_code,
-        "headers" : {"ContentType":"application/json"},
-        "body" : payload
+        "headers" : {"Content-Type":"application/json"},
+        "body" : json.dumps(payload)
     }
 
 def handler(event,context):
@@ -53,7 +53,8 @@ def handler(event,context):
         content_block = response.get("output",{}).get("message",{}).get("content",[])
         output_text = next(block["text"] for block in content_block if "text" in block)
 
-        usage = output_text.get("usage",{})
+        usage = response.get("usage",{})
+        stop_reason = response.get("stop_reason",{})
         return __api_response(
              200,
              {
@@ -63,4 +64,5 @@ def handler(event,context):
                 "outputTokens": usage.get("outputTokens", 0),
                 "totalTokens": usage.get("totalTokens", 0),
               },
+              "stop_reason" : stop_reason
              },)
