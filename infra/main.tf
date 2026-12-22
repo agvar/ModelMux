@@ -56,12 +56,12 @@ resource "aws_iam_role_policy" "bedrock_invoke" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
-      Resource = "arn:aws:bedrock:us-east-1::foundation-model/${var.model_id}:0"
+      Resource = "arn:aws:bedrock:us-east-1::foundation-model/${var.model_id}"
       },
       {
         Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PullLogEvents"]
-        Resource = "aws_cloudwatch_log_group.gateway_lambda_log.arn"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.gateway_lambda_log.arn}"
       },
 
     ]

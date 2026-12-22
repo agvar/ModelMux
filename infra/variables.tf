@@ -12,6 +12,6 @@ variable "model_id" {
 
 variable "max_tokens" {
   description = "max tokens"
-  type        = string
-  default     = 0
+  type        = number
+  default     = 200
 }

@@ -54,7 +54,7 @@ def handler(event,context):
         output_text = next(block["text"] for block in content_block if "text" in block)
 
         usage = response.get("usage",{})
-        stop_reason = response.get("stop_reason",{})
+        stopReason = response.get("stop_reason",{})
         return __api_response(
              200,
              {
@@ -64,5 +64,5 @@ def handler(event,context):
                 "outputTokens": usage.get("outputTokens", 0),
                 "totalTokens": usage.get("totalTokens", 0),
               },
-              "stop_reason" : stop_reason
+              "stopReason" : stopReason
              },)
