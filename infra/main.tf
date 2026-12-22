@@ -61,7 +61,7 @@ resource "aws_iam_role_policy" "bedrock_invoke" {
       {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "${aws_cloudwatch_log_group.gateway_lambda_log.arn}"
+        Resource = "${aws_cloudwatch_log_group.gateway_lambda_log.arn}:*"
       },
 
     ]
