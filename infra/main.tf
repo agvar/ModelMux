@@ -105,7 +105,7 @@ resource "aws_api_gateway_model" "chat_request" {
     type      = "object"
     required  = ["prompt"]
     properties = {
-      prompt     = { type = "string", minLength = 1 }
+      prompt     = { type = "string", minLength = 1, maxLength = 128000 }
       max_tokens = { type = "integer", minimum = 1 }
     }
   })
