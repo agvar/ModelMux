@@ -48,6 +48,8 @@ def handler(event,context):
             error_code = e.response["Error"]["Code"]
             if error_code in ("ThrottlingException", "ServiceUnavailableException"):
                  return __api_response(429,{"error": "Model is busy. Please retry shortly"})
+            if error_code == "ValidationException":
+                 return __api_response(400,{"error": "Prompt max length exceeded"})
             return __api_response(502,{"error": f"Bedrock error:{error_code}"})
 
         content_block = response.get("output",{}).get("message",{}).get("content",[])

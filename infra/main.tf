@@ -143,11 +143,11 @@ resource "aws_api_gateway_deployment" "mux" {
   rest_api_id = aws_api_gateway_rest_api.mux.id
   triggers = {
     redeployment = sha1(jsonencode([
-      aws_api_gateway_resource.chat.id,
-      aws_api_gateway_model.chat_request.id,
-      aws_api_gateway_request_validator.body.id,
-      aws_api_gateway_method.chat_post.id,
-      aws_api_gateway_integration.chat_lambda.id
+      aws_api_gateway_resource.chat,
+      aws_api_gateway_model.chat_request,
+      aws_api_gateway_request_validator.body,
+      aws_api_gateway_method.chat_post,
+      aws_api_gateway_integration.chat_lambda
     ]))
 
   }
