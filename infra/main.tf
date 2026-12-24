@@ -56,7 +56,7 @@ resource "aws_iam_role_policy" "bedrock_invoke" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
-      Resource = "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"
+      Resource = "arn:aws:bedrock:us-east-1::foundation-model/{var.model_id}"
       },
       {
         Effect   = "Allow"

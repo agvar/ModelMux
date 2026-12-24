@@ -49,7 +49,9 @@ def handler(event,context):
             if error_code in ("ThrottlingException", "ServiceUnavailableException"):
                  return __api_response(429,{"error": "Model is busy. Please retry shortly"})
             if error_code == "ValidationException":
-                 return __api_response(400,{"error": "Prompt max length exceeded"})
+                 return __api_response(400,{"error": "Request rejected: Input invalid or too long for this model"})
+            if error_code == "AccessDeniedException":
+                 return __api_response(500,{"error": "There is an issue with model access.We are working to fix this"})
             return __api_response(502,{"error": f"Bedrock error:{error_code}"})
 
         content_block = response.get("output",{}).get("message",{}).get("content",[])
