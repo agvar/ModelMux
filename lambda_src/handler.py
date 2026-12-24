@@ -7,7 +7,7 @@ bedrock = boto3.client("bedrock-runtime")
 MODEL_ID = os.environ.get(("MODEL_ID"))
 DEFAULT_MAX_TOKENS = int(os.environ.get("MAX_TOKENS"))
 
-def __api_response(status_code:int,payload:dict, headers:dict[str,str] | None =None )->dict:
+def __api_response(status_code:int,payload:dict, headers:dict[str,int] | None =None )->dict:
     response_headers = {"Content-Type":"application/json"}
     if headers:
          response_headers.update(headers)
@@ -49,13 +49,15 @@ def handler(event,context):
             )
         except ClientError as e :
             error_code = e.response["Error"]["Code"]
-            if error_code in ("ThrottlingException", "ServiceUnavailableException"):
-                 return __api_response(429,{"error": "Model is busy. Please retry shortly"},{"rety-after":5})
+            if error_code == "ThrottlingException":
+                 return __api_response(429,{"error": "Too many requests. Please retry shortly"},{"Retry-After":5})
+            if error_code == "ServiceUnavailableException":
+                 return __api_response(503,{"error": f"Model is unavailable currently. Check the cloudwatch logs for {context.aws_request_id}"},{"Retry-After":5})
             if error_code == "ValidationException":
                  return __api_response(400,{"error": "Request rejected: Input invalid or too long for this model"})
             if error_code == "AccessDeniedException":
-                 return __api_response(500,{"error": "There is an issue with model access.We are working to fix this"})
-            return __api_response(502,{"error": f"Bedrock error:{error_code}"})
+                 return __api_response(500,{"error": f"There is an issue with model access.Check the cloudwatch logs for {context.aws_request_id}"})
+            return __api_response(502,{"error": "Error accessing the Server. Please retry shortly"})
 
         content_block = response.get("output",{}).get("message",{}).get("content",[])
         output_text = next(block["text"] for block in content_block if "text" in block)
