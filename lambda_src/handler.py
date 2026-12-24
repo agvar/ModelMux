@@ -7,10 +7,13 @@ bedrock = boto3.client("bedrock-runtime")
 MODEL_ID = os.environ.get(("MODEL_ID"))
 DEFAULT_MAX_TOKENS = int(os.environ.get("MAX_TOKENS"))
 
-def __api_response(status_code:int,payload:dict)->dict:
+def __api_response(status_code:int,payload:dict, headers:dict[str,str] | None =None )->dict:
+    response_headers = {"Content-Type":"application/json"}
+    if headers:
+         response_headers.update(headers)
     return {
         "statusCode" : status_code,
-        "headers" : {"Content-Type":"application/json"},
+        "headers" : response_headers,
         "body" : json.dumps(payload)
     }
 
@@ -47,7 +50,7 @@ def handler(event,context):
         except ClientError as e :
             error_code = e.response["Error"]["Code"]
             if error_code in ("ThrottlingException", "ServiceUnavailableException"):
-                 return __api_response(429,{"error": "Model is busy. Please retry shortly"})
+                 return __api_response(429,{"error": "Model is busy. Please retry shortly"},{"rety-after":5})
             if error_code == "ValidationException":
                  return __api_response(400,{"error": "Request rejected: Input invalid or too long for this model"})
             if error_code == "AccessDeniedException":
