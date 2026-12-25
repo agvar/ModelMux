@@ -7,7 +7,7 @@ bedrock = boto3.client("bedrock-runtime")
 MODEL_ID = os.environ.get(("MODEL_ID"))
 DEFAULT_MAX_TOKENS = int(os.environ.get("MAX_TOKENS"))
 
-def __api_response(status_code:int,payload:dict, headers:dict[str,int] | None =None )->dict:
+def __api_response(status_code:int,payload:dict, headers:dict[str,str] | None =None )->dict:
     response_headers = {"Content-Type":"application/json"}
     if headers:
          response_headers.update(headers)
@@ -50,7 +50,7 @@ def handler(event,context):
         except ClientError as e :
             error_code = e.response["Error"]["Code"]
             if error_code == "ThrottlingException":
-                 return __api_response(429,{"error": "Too many requests. Please retry shortly"},{"Retry-After":5})
+                 return __api_response(429,{"error": "Too many requests. Please retry shortly"},{"Retry-After":'5'})
             if error_code == "ServiceUnavailableException":
                  return __api_response(503,{"error": f"Model is unavailable currently. Check the cloudwatch logs for {context.aws_request_id}"},{"Retry-After":5})
             if error_code == "ValidationException":
