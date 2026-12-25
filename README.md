@@ -6,11 +6,11 @@ AWS Bedrock service lets users send text to an AI model and get an answer back.T
 
 If an organization wants to offer Bedrock to multiple customers or teams within the same AWS account, Bedrock on its own is unable to answer the following:
 
-1. **Who is calling AWS Bedrock? Someone outside of AWS would need AWS credientials to call Bedrock. ModelMux gives each customer a unique API key instead.
-2. **How much can each customer use? One heavy user can use up the shared limit or run up the bill for the AWS account.ModelMux gives each customer a token budget and displays what is left.
-3. **What model should the customer get? Users can set the model they want to use 
-4. **What happens when Bedrock fails? ModelMux retries,falls back to another option or returns an error
-5. **Who pays for what? MOdelMux records each user's usage so they can be billed
+1. **Who is calling AWS Bedrock?** Someone outside of AWS would need AWS credientials to call Bedrock. ModelMux gives each customer a unique API key instead.
+2. **How much can each customer use?** One heavy user can use up the shared limit or run up the bill for the AWS account.ModelMux gives each customer a token budget and displays what is left.
+3. **What model should the customer get?** Users can set the model they want to use 
+4. **What happens when Bedrock fails?** ModelMux retries,falls back to another option or returns an error
+5. **Who pays for what?** MOdelMux records each user's usage so they can be billed
 
 ```mermaid
 flowchart LR
