@@ -3,7 +3,7 @@
 > Turn an AWS account's Amazon Bedrock access into a metered service that multiple customers can share safely.
 
 > [!NOTE]
-> Milestone 1 complete. Working on Milestone 2.
+> Milestone 1(M2) complete. Subsequent milestones are in progress.
 
 Amazon Bedrock lets users send text to an AI model and get an answer back. The limits and bills are set per AWS account and AI model used, as tokens and requests per minute—not per user.
 
@@ -11,11 +11,11 @@ Amazon Bedrock lets users send text to an AI model and get an answer back. The l
 
 If an organization wants to offer Amazon Bedrock to multiple customers or teams within the same AWS account, Bedrock on its own is unable to answer the following:
 
-1. **Who is calling Amazon Bedrock?** Someone outside of AWS would need AWS credentials to call Amazon Bedrock. ModelMux gives each customer a unique API key instead.
-2. **How much can each customer use?** One heavy user can use up the shared limit or run up the bill for the AWS account. ModelMux gives each customer a token budget and displays what is left.
-3. **What model should the customer get?** Users can set the model they want to use.
-4. **What happens when Bedrock fails?** ModelMux retries, falls back to another option, or returns an error.
-5. **Who pays for what?** ModelMux records each user's usage so they can be billed.
+1. **Who is calling Amazon Bedrock?** Someone outside of AWS would need AWS credentials to call Amazon Bedrock. ModelMux gives each customer a unique API key instead.(*implemented*)
+2. **How much can each customer use?** One heavy user can use up the shared limit or run up the bill for the AWS account. ModelMux gives each customer a token budget and displays what is left.(*in progress*)
+3. **What model should the customer get?** Users can set the model they want to use.(*in progress*)
+4. **What happens when Bedrock fails?** ModelMux retries, falls back to another option, or returns an error.(*in progress*)
+5. **Who pays for what?** ModelMux records each user's usage so they can be billed.(*in progress*)
 
 ## Architecture
 
@@ -149,7 +149,8 @@ All requests go to `POST $API_URL/chat` with `x-api-key: <tenant-key>` and `Cont
 | `400` | Lambda  | Yes | No | `{"error": "Model is unavailable currently. Check the cloudwatch logs for <aws_request_id> }"}`- Amazon bedrock is not available|
 | `400` | Lambda  | Yes | No | `{"error": "'prompt' must be a non-empty string"}"}`- request prompt is empty|
 | `400` | Lambda  | Yes | No | `{"error": "max_tokens must be a positive integer"}"}`- request max tokens is zero or a negetive number|
-| `400` | Bedrock | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>` |
+| `400` | Bedrock | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>`- AccessDeniedException with AWS Bedrock model|
+| `502` | Bedrock | Yes | No | `{"error": "Error accessing the Server. Please retry shortly"}` - Unexpected server error|
 
 ## Cost and Cleanup
 
@@ -172,4 +173,5 @@ After `terraform destroy` completes:
 ## Lessons Learned
 
 * **Hashing `.id` left deployments silently stale:** Updating `maxLength` on `aws_api_gateway_model` happened in place, so the model's `.id` never changed. Because `aws_api_gateway_deployment.triggers` only hashed resource `.id` values, `terraform apply` succeeded while the stage kept serving the old schema—letting a 200K-word prompt slip through to Bedrock (`502 ValidationException`). Hashing full resource objects with `sha1(jsonencode([...]))` and `create_before_destroy = true` fixed it.
+* **JSON Schema only validates matching `Content-Type`s:** Unmapped types like `text/plain` are not caught by the API model and are handled in the lambda handler
 
