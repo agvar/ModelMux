@@ -52,7 +52,7 @@ def handler(event,context):
             if error_code == "ThrottlingException":
                  return __api_response(429,{"error": "Too many requests. Please retry shortly"},{"Retry-After":'5'})
             if error_code == "ServiceUnavailableException":
-                 return __api_response(503,{"error": f"Model is unavailable currently. Check the cloudwatch logs for {context.aws_request_id}"},{"Retry-After":5})
+                 return __api_response(503,{"error": f"Model is unavailable currently. Check the cloudwatch logs for {context.aws_request_id}"},{"Retry-After":'5'})
             if error_code == "ValidationException":
                  return __api_response(400,{"error": "Request rejected: Input invalid or too long for this model"})
             if error_code == "AccessDeniedException":
