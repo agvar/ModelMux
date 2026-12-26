@@ -101,3 +101,74 @@ seq 30 | xargs -P 10 -I{} \
   -H "content-type: application/json" \
   -d '{"prompt": "hi"}'
 ```
+## API Contract
+
+All requests go to `POST $API_URL/chat` with `x-api-key: <tenant-key>` and `Content-Type: application/json`.
+
+### Request Body
+
+```json
+{
+  "prompt": "Explain what ModelMux does in one sentence.",
+  "max_tokens": 200
+}
+```
+
+| Field | Type | Required | Constraints |
+| :--- | :--- | :--- | :--- |
+| `prompt` | string | Yes | `minLength: 1`, `maxLength: <your schema limit>` characters *(not tokens)* |
+| `max_tokens` | integer | No | Caps output length only *(falls back to the Lambda default if omitted)* |
+
+### Success Response (`200 OK`)
+
+```json
+{
+  "text": "ModelMux puts per-tenant API keys, limits, and usage tracking in front of Amazon Bedrock.",
+  "usage": {
+    "inputTokens": 12,
+    "outputTokens": 19,
+    "totalTokens": 31
+  },
+  "stopReason": "end_turn"
+}
+```
+
+* **`stopReason: "end_turn"`** means the model stopped naturally; **`"max_tokens"`** means generation hit the output cap and may be truncated (HTTP is still `200`, and both input and output tokens are billed).
+
+### Error Table
+
+> **Debugging shortcut:** `{"message": "..."}` comes directly from **API Gateway** (Lambda never ran). `{"error": "..."}` comes from the **Lambda handler**.
+
+| Status | Sent By | Lambda Ran? | Tokens Billed? | Body / Cause |
+| :--- | :--- | :--- | :--- | :--- |
+| `400` | API Gateway | No | No | `{"message": "Invalid request body"}` — missing `prompt`, unknown key, or `prompt` exceeded `maxLength` |
+| `400` | Lambda | Yes | No | `{"error": "Invalid json in request body"}` — malformed JSON or unmapped `Content-Type` (e.g., `text/plain`) bypassed schema validation |
+| `403` | API Gateway | No | No | `{"message": "Forbidden"}` — missing or invalid `x-api-key` *(checked before body validation)* |
+| `429` | API Gateway | No | No | Usage-plan rate/burst (`Too Many Requests`) or quota (`Limit Exceeded`) hit *(no `Retry-After` unless configured via `aws_api_gateway_gateway_response`)* |
+| `429` | Lambda *(Bedrock)* | Yes | No | `{"error": "Model is busy. Please retry shortly"}` with `Retry-After: 2` — Bedrock `ThrottlingException` (account RPM/TPM limit) |
+| `502` | Lambda *(Bedrock)* | Yes | No | `{"error": "Bedrock error:<Code>"}` — unmapped Bedrock errors (`ValidationException`, `AccessDeniedException`) or SDK connection errors *(currently returned as `502`; planned split below)* |
+| `504` | API Gateway | Yes *(timed out)* | **Possibly** | Integration exceeded API Gateway's timeout while Lambda/Bedrock may still finish executing in the background |
+
+## Cost and Cleanup
+
+This stack is serverless (API Gateway, Lambda, and on-demand Bedrock tokens), so idle infrastructure has no hourly compute charge—the main cost risk is runaway token usage during load tests or a leaked API key.
+
+### Guardrails & Budget Alert
+
+* **Set an AWS Budget alert** in **Billing and Cost Management → Budgets** (for example, a `$5` or `$10` monthly cost budget with email alerts at 50%, 80%, and 100% actual/forecasted spend).
+
+### Teardown After Testing
+
+```bash
+terraform destroy
+```
+
+After `terraform destroy` completes:
+1. Run `terraform state list` to confirm no managed resources remain.
+2. Check **CloudWatch → Log groups** for any orphaned `/aws/lambda/<function-name>` log group created outside Terraform (and keep `retention_in_days` set—e.g., `7` or `14` days—so logs expire automatically).
+
+## Lessons Learned
+
+* **Hashing `.id` left deployments silently stale:** Updating `maxLength` on `aws_api_gateway_model` happened in place, so the model's `.id` never changed. Because `aws_api_gateway_deployment.triggers` only hashed resource `.id` values, `terraform apply` succeeded while the stage kept serving the old schema—letting a 200K-word prompt slip through to Bedrock (`502 ValidationException`). Hashing full resource objects with `sha1(jsonencode([...]))` and `create_before_destroy = true` fixed it.
+* **`text/plain` bypassed JSON Schema validation:** API Gateway only runs an `aws_api_gateway_model` JSON Schema check when the request `Content-Type` matches the model (`application/json`). Sending `Content-Type: text/plain` skipped edge validation—including `maxLength`—and handed raw text straight to Lambda, where `json.loads()` failed with `400`. Gateways need to reject unmapped content types early (e.g., `415 Unsupported Media Type`) or validate length explicitly inside Lambda.
+* **Error mapping defines client behavior (and dual `429`s hide real causes):** Letting every Bedrock `ClientError` collapse into `502` hides whether a failure is a caller bug (`ValidationException`), an IAM mistake (`AccessDeniedException`), or an outage (`ServiceUnavailableException`). Separating `4xx` vs. `5xx`, catching `BotoCoreError` timeouts alongside `ClientError`, and surfacing `Retry-After` on **both** Lambda and API Gateway `429`s makes retries and debugging predictable.
