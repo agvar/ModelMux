@@ -79,9 +79,6 @@ export KEY_A="<tenant-a key value>"
 export KEY_B="<tenant-b key value>"
 ```
 
-> [!WARNING]
-> `--include-values` prints live tenant API keys to your terminal. Avoid committing them to Git or pasting them into public issues or logs.
-
 ### 2. Send a single test request
 
 ```bash
@@ -104,5 +101,3 @@ seq 30 | xargs -P 10 -I{} \
   -H "content-type: application/json" \
   -d '{"prompt": "hi"}'
 ```
-
-*Tip: Pipe the last command to `| sort | uniq -c` to tally status codes (and on macOS, add `-S 1024` after `-I{}` if BSD `xargs` reports `command line cannot be assembled, too long`).*
