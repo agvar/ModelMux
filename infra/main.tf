@@ -167,7 +167,7 @@ output "dev_invoke_url" {
 }
 
 resource "aws_api_gateway_usage_plan" "tenants" {
-  name = "modelmix-tenants-plan"
+  name = "modelmux-tenants-plan"
   api_stages {
     api_id = aws_api_gateway_rest_api.mux.id
     stage  = aws_api_gateway_stage.dev.stage_name
