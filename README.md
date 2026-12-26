@@ -66,7 +66,7 @@ sequenceDiagram
 
 ```bash
 # API Gateway invoke URL
-export API_URL="$(terraform output -raw invoke_url)"
+export API_URL="$(terraform output -raw dev_invoke_url)"
 
 # Retrieve API Gateway key values (add --region <region> if your profile has no default)
 aws apigateway get-api-keys \
@@ -95,7 +95,7 @@ curl -s -w "\n%{http_code}\n" \
 ```bash
 # Send 30 requests (up to 10 in parallel) and print each HTTP status code
 seq 30 | xargs -P 10 -I{} \
-  curl -s -o /dev/null -w "%{http_code}\n" \
+  curl -w "%{http_code}\n" \
   -X POST "$API_URL/chat" \
   -H "x-api-key: $KEY_A" \
   -H "content-type: application/json" \
@@ -141,13 +141,15 @@ All requests go to `POST $API_URL/chat` with `x-api-key: <tenant-key>` and `Cont
 
 | Status | Sent By | Lambda Ran? | Tokens Billed? | Body / Cause |
 | :--- | :--- | :--- | :--- | :--- |
-| `400` | API Gateway | No | No | `{"message": "Invalid request body"}` — missing `prompt`, unknown key, or `prompt` exceeded `maxLength` |
+| `400` | API Gateway | No | No | `{"message": "Invalid request body"}` — missing `prompt` key, unknown key |
 | `400` | Lambda | Yes | No | `{"error": "Invalid json in request body"}` — malformed JSON or unmapped `Content-Type` (e.g., `text/plain`) bypassed schema validation |
 | `403` | API Gateway | No | No | `{"message": "Forbidden"}` — missing or invalid `x-api-key` *(checked before body validation)* |
-| `429` | API Gateway | No | No | Usage-plan rate/burst (`Too Many Requests`) or quota (`Limit Exceeded`) hit *(no `Retry-After` unless configured via `aws_api_gateway_gateway_response`)* |
-| `429` | Lambda *(Bedrock)* | Yes | No | `{"error": "Model is busy. Please retry shortly"}` with `Retry-After: 2` — Bedrock `ThrottlingException` (account RPM/TPM limit) |
-| `502` | Lambda *(Bedrock)* | Yes | No | `{"error": "Bedrock error:<Code>"}` — unmapped Bedrock errors (`ValidationException`, `AccessDeniedException`) or SDK connection errors *(currently returned as `502`; planned split below)* |
-| `504` | API Gateway | Yes *(timed out)* | **Possibly** | Integration exceeded API Gateway's timeout while Lambda/Bedrock may still finish executing in the background |
+| `429` | API Gateway | No | No | Usage-plan rate/burst `{"message":"Too Many Requests"}` or quota (`Limit Exceeded`) hit *(no `Retry-After` unless configured via `aws_api_gateway_gateway_response`)* |
+| `429` | Lambda *(Bedrock)* | Yes | No | `{"error": "Too many requests. Please retry shortly"}` with `Retry-After: 5` — Bedrock `ThrottlingException` (account RPM/TPM limit) |
+| `400` | Lambda  | Yes | No | `{"error": "Model is unavailable currently. Check the cloudwatch logs for <aws_request_id> }"}`- Amazon bedrock is not available|
+| `400` | Lambda  | Yes | No | `{"error": "'prompt' must be a non-empty string"}"}`- request prompt is empty|
+| `400` | Lambda  | Yes | No | `{"error": "max_tokens must be a positive integer"}"}`- request max tokens is zero or a negetive number|
+| `400` | Bedrock | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>` |
 
 ## Cost and Cleanup
 
