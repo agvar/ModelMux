@@ -146,11 +146,11 @@ All requests go to `POST $API_URL/chat` with `x-api-key: <tenant-key>` and `Cont
 | `403` | API Gateway | No | No | `{"message": "Forbidden"}` — missing or invalid `x-api-key` *(checked before body validation)* |
 | `429` | API Gateway | No | No | Usage-plan rate/burst `{"message":"Too Many Requests"}` or quota (`Limit Exceeded`) hit *(no `Retry-After` unless configured via `aws_api_gateway_gateway_response`)* |
 | `429` | Lambda *(Bedrock)* | Yes | No | `{"error": "Too many requests. Please retry shortly"}` with `Retry-After: 5` — Bedrock `ThrottlingException` (account RPM/TPM limit) |
-| `503` | Lambda  | Yes | No | `{"error": "Model is unavailable currently. Check the cloudwatch logs for <aws_request_id> }"`- Amazon bedrock is not available. Retry with `Retry-After: 5`|
-| `400` | Lambda | Yes | No | `{"error": "Request rejected: Input invalid or too long for this model"}` - ValidationException error when prompt is  non JSON format |
-| `400` | Lambda  | Yes | No | `{"error": "'prompt' must be a non-empty string"}"`- request prompt is empty and is a non JSON format|
-| `400` | Lambda  | Yes | No | `{"error": "max_tokens must be a positive integer"}"`- request max tokens is zero or a negative number|
-| `500` | Lambda | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>`- AccessDeniedException with AWS Bedrock model|
+| `503` | Lambda  | Yes | No | `{"error": "Model is unavailable currently. Check the cloudwatch logs for <aws_request_id>"}`- Amazon bedrock is not available. Retry with `Retry-After: 5`|
+| `400` | Lambda | Yes | No | `{"error": "Request rejected: Input invalid or too long for this model"}` - ValidationException error the input was rejected by Bedrock, for example too long for the model's context, which can happen when a JSON body sent as `text/plain` skips `maxLength` |
+| `400` | Lambda  | Yes | No | `{"error": "'prompt' must be a non-empty string"}`- request prompt is empty and JSON body sent with a non-JSON `Content-Type`|
+| `400` | Lambda  | Yes | No | `{"error": "max_tokens must be a positive integer"}`- request max tokens is zero or a negative number JSON body sent with a non-JSON `Content-Type`|
+| `500` | Lambda | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>}`- AccessDeniedException with AWS Bedrock model|
 | `502` | Lambda | Yes | No | `{"error": "Error accessing the Server. Please retry shortly"}` - Unexpected server error|
 
 
