@@ -3,7 +3,7 @@
 > Turn an AWS account's Amazon Bedrock access into a metered service that multiple customers can share safely.
 
 > [!NOTE]
-> Milestone 1(M2) complete. Subsequent milestones are in progress.
+> Milestone 1(M1) complete. Subsequent milestones are in progress.
 
 Amazon Bedrock lets users send text to an AI model and get an answer back. The limits and bills are set per AWS account and AI model used, as tokens and requests per minute—not per user.
 
@@ -59,7 +59,7 @@ sequenceDiagram
 
 1. Create an AWS account and configure an AWS CLI profile with a default Region.
 2. Install Terraform.
-3. Run `terraform init` and `terraform apply` from your Terraform directory.
+3. Run `terraform init` and `terraform apply` from `infra/` .
 4. Run the steps below in your terminal.
 
 ### 1. Export the API URL and keys
@@ -95,7 +95,7 @@ curl -s -w "\n%{http_code}\n" \
 ```bash
 # Send 30 requests (up to 10 in parallel) and print each HTTP status code
 seq 30 | xargs -P 10 -I{} \
-  curl -w "%{http_code}\n" \
+  curl -s -w "%{http_code}\n" \
   -X POST "$API_URL/chat" \
   -H "x-api-key: $KEY_A" \
   -H "content-type: application/json" \
@@ -141,16 +141,18 @@ All requests go to `POST $API_URL/chat` with `x-api-key: <tenant-key>` and `Cont
 
 | Status | Sent By | Lambda Ran? | Tokens Billed? | Body / Cause |
 | :--- | :--- | :--- | :--- | :--- |
-| `400` | API Gateway | No | No | `{"message": "Invalid request body"}` — missing `prompt` key, unknown key |
+| `400` | API Gateway | No | No | `{"message": "Invalid request body"}` — a missing `prompt`, an empty `prompt`, a `prompt` over `maxLength`, and a `max_tokens` that isn't an integer or is under 1 |
 | `400` | Lambda | Yes | No | `{"error": "Invalid json in request body"}` — malformed JSON or unmapped `Content-Type` (e.g., `text/plain`) bypassed schema validation |
 | `403` | API Gateway | No | No | `{"message": "Forbidden"}` — missing or invalid `x-api-key` *(checked before body validation)* |
 | `429` | API Gateway | No | No | Usage-plan rate/burst `{"message":"Too Many Requests"}` or quota (`Limit Exceeded`) hit *(no `Retry-After` unless configured via `aws_api_gateway_gateway_response`)* |
 | `429` | Lambda *(Bedrock)* | Yes | No | `{"error": "Too many requests. Please retry shortly"}` with `Retry-After: 5` — Bedrock `ThrottlingException` (account RPM/TPM limit) |
-| `400` | Lambda  | Yes | No | `{"error": "Model is unavailable currently. Check the cloudwatch logs for <aws_request_id> }"}`- Amazon bedrock is not available|
-| `400` | Lambda  | Yes | No | `{"error": "'prompt' must be a non-empty string"}"}`- request prompt is empty|
-| `400` | Lambda  | Yes | No | `{"error": "max_tokens must be a positive integer"}"}`- request max tokens is zero or a negetive number|
-| `400` | Bedrock | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>`- AccessDeniedException with AWS Bedrock model|
-| `502` | Bedrock | Yes | No | `{"error": "Error accessing the Server. Please retry shortly"}` - Unexpected server error|
+| `503` | Lambda  | Yes | No | `{"error": "Model is unavailable currently. Check the cloudwatch logs for <aws_request_id> }"`- Amazon bedrock is not available. Retry with `Retry-After: 5`|
+| `400` | Lambda | Yes | No | `{"error": "Request rejected: Input invalid or too long for this model"}` - ValidationException error|
+| `400` | Lambda  | Yes | No | `{"error": "'prompt' must be a non-empty string"}"`- request prompt is empty|
+| `400` | Lambda  | Yes | No | `{"error": "max_tokens must be a positive integer"}"`- request max tokens is zero or a negative number|
+| `500` | Lambda | Yes | No | `{"error": "There is an issue with model access.Check the cloudwatch logs for <aws_request_id>`- AccessDeniedException with AWS Bedrock model|
+| `502` | Lambda | Yes | No | `{"error": "Error accessing the Server. Please retry shortly"}` - Unexpected server error|
+
 
 ## Cost and Cleanup
 
@@ -175,3 +177,4 @@ After `terraform destroy` completes:
 * **Hashing `.id` left deployments silently stale:** Updating `maxLength` on `aws_api_gateway_model` happened in place, so the model's `.id` never changed. Because `aws_api_gateway_deployment.triggers` only hashed resource `.id` values, `terraform apply` succeeded while the stage kept serving the old schema—letting a 200K-word prompt slip through to Bedrock (`502 ValidationException`). Hashing full resource objects with `sha1(jsonencode([...]))` and `create_before_destroy = true` fixed it.
 * **JSON Schema only validates matching `Content-Type`s:** Unmapped types like `text/plain` are not caught by the API model and are handled in the lambda handler
 
+[Verification Log](docs/milestone-1-verification.md)
